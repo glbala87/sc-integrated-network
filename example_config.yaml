@@ -1,0 +1,44 @@
+# Example configuration file for sc-integrated-network v0.3.0
+# Usage: sc-integrated-network --config example_config.yaml --gwas ... --ppi ... --adata ... --outdir ...
+
+# ── Filtering ─────────────────────────────────────────────────
+pval_threshold: 0.05
+min_edge_weight: 0.1
+
+# ── Cell-type analysis ────────────────────────────────────────
+# cell_types:
+#   - Excitatory
+#   - Inhibitory
+#   - Microglia
+
+# ── Co-expression ─────────────────────────────────────────────
+coexpression: true
+# differential: true          # case vs control differential co-expression
+# condition_col: condition
+# case_label: case
+# control_label: control
+
+# ── Community detection ───────────────────────────────────────
+community_method: louvain     # louvain, greedy_modularity, or label_propagation
+community_resolution: 1.0
+# robustness: true            # permutation-based significance testing
+# n_permutations: 100
+# cross_validation: true      # leave-one-cell-type-out
+
+# ── Network analysis ─────────────────────────────────────────
+centrality: true
+# rwr: true                   # random walk with restart
+# rwr_restart_prob: 0.15
+# use_string_scores: true     # use STRING confidence scores
+
+# ── Enrichment ────────────────────────────────────────────────
+# enrichment: true
+# gene_sets: GO_Biological_Process_2023
+
+# ── Output ────────────────────────────────────────────────────
+plot: true
+html_report: true
+qc_report: true
+
+# ── Performance ───────────────────────────────────────────────
+# n_jobs: 4
