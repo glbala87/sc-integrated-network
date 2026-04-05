@@ -6,7 +6,7 @@ import networkx as nx
 import anndata
 import pytest
 
-from sc_integrated_network.pipeline import (
+from scnetgwas.pipeline import (
     _validate_gwas,
     _validate_ppi,
     _coexpression_weights,
@@ -291,7 +291,7 @@ class TestCLI:
     def test_cli_help(self):
         import subprocess
         result = subprocess.run(
-            ["python", "-m", "sc_integrated_network.cli", "--help"],
+            ["python", "-m", "scnetgwas.cli", "--help"],
             capture_output=True, text=True,
         )
         assert result.returncode == 0

@@ -140,7 +140,7 @@ def generate_html_report(outdir, all_stats, qc_report=None, enrichment_results=N
         "<!DOCTYPE html>",
         "<html><head>",
         "<meta charset='utf-8'>",
-        "<title>sc-integrated-network Report</title>",
+        "<title>scNetGWAS Report</title>",
         "<style>",
         "body { font-family: 'Segoe UI', Arial, sans-serif; margin: 40px; "
         "background: #f5f5f5; color: #333; }",
@@ -161,7 +161,7 @@ def generate_html_report(outdir, all_stats, qc_report=None, enrichment_results=N
         "img { max-width: 100%; border-radius: 4px; }",
         "</style>",
         "</head><body>",
-        "<h1>sc-integrated-network Analysis Report</h1>",
+        "<h1>scNetGWAS Analysis Report</h1>",
         f"<p>Generated: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</p>",
     ]
 

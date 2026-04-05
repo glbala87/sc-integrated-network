@@ -1,5 +1,5 @@
-# Example configuration file for sc-integrated-network v0.3.0
-# Usage: sc-integrated-network --config example_config.yaml --gwas ... --ppi ... --adata ... --outdir ...
+# Example configuration file for scnetgwas v0.3.0
+# Usage: scnetgwas --config example_config.yaml --gwas ... --ppi ... --adata ... --outdir ...
 
 # ── Filtering ─────────────────────────────────────────────────
 pval_threshold: 0.05

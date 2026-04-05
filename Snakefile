@@ -1,4 +1,4 @@
-"""Snakemake workflow for batch processing sc-integrated-network (#12).
+"""Snakemake workflow for batch processing scNetGWAS (#12).
 
 Usage:
     snakemake --configfile config.yaml -j 4
@@ -56,7 +56,7 @@ rule run_pipeline:
         rwr="--rwr" if RWR else "",
     shell:
         """
-        sc-integrated-network \
+        scnetgwas \
             --gwas {input.gwas} \
             --ppi {input.ppi} \
             --adata {input.adata} \

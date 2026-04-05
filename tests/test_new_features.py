@@ -8,25 +8,25 @@ import networkx as nx
 import anndata
 import pytest
 
-from sc_integrated_network.validation import validate_gwas, validate_ppi, generate_qc_report
-from sc_integrated_network.coexpression import (
+from scnetgwas.validation import validate_gwas, validate_ppi, generate_qc_report
+from scnetgwas.coexpression import (
     coexpression_weights, differential_coexpression, _extract_dense_matrix,
 )
-from sc_integrated_network.network import (
+from scnetgwas.network import (
     build_network, compute_centrality, random_walk_restart, _merge_multi_gwas,
 )
-from sc_integrated_network.community import (
+from scnetgwas.community import (
     detect_communities, community_robustness, cross_validate_communities,
 )
-from sc_integrated_network.enrichment import run_enrichment
-from sc_integrated_network.gene_mapping import (
+from scnetgwas.enrichment import run_enrichment
+from scnetgwas.gene_mapping import (
     detect_id_type, build_mapper, harmonize_gene_ids,
 )
-from sc_integrated_network.export import (
+from scnetgwas.export import (
     export_network, compute_stats, write_reproducibility_manifest,
     generate_html_report,
 )
-from sc_integrated_network.pipeline import run_pipeline
+from scnetgwas.pipeline import run_pipeline
 
 
 # ---------------------------------------------------------------------------
@@ -286,7 +286,7 @@ class TestHTMLReport:
         assert os.path.exists(path)
         with open(path) as f:
             content = f.read()
-        assert "sc-integrated-network" in content
+        assert "scNetGWAS" in content
         assert "5" in content  # num_nodes
 
 
@@ -317,7 +317,7 @@ class TestReproducibility:
 
 class TestProgressBars:
     def test_tqdm_import(self):
-        from sc_integrated_network.pipeline import HAS_TQDM, tqdm
+        from scnetgwas.pipeline import HAS_TQDM, tqdm
         # Should work whether tqdm is installed or not
         result = list(tqdm([1, 2, 3], disable=True))
         assert result == [1, 2, 3]

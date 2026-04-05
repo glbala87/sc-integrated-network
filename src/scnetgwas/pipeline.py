@@ -8,7 +8,8 @@ import pandas as pd
 import networkx as nx
 import scanpy as sc
 
-from .validation import validate_gwas, validate_ppi, generate_qc_report
+from .validation import (validate_gwas, validate_ppi, generate_qc_report,
+                         validate_pipeline_params, validate_config_keys)
 from .coexpression import coexpression_weights, differential_coexpression
 from .network import build_network, compute_centrality, random_walk_restart
 from .community import detect_communities, community_robustness, cross_validate_communities
@@ -59,6 +60,73 @@ def _plot_network(G, outdir, prefix="network"):
     return plot_network(G, outdir, prefix=prefix)
 
 
+def dry_run(gwas_path, ppi_path, adata_path, outdir,
+            pval_threshold=None, cell_types=None,
+            community_resolution=1.0, rwr_restart_prob=0.15,
+            min_edge_weight=0.0, n_permutations=100, n_jobs=1,
+            config=None):
+    """Validate inputs and generate QC report without running analysis.
+
+    Loads all input files, validates formats and parameter bounds,
+    checks cell type availability, and writes a QC report.
+    """
+    if config:
+        config = validate_config_keys(config)
+        pval_threshold = config.get("pval_threshold", pval_threshold)
+        community_resolution = config.get("community_resolution", community_resolution)
+        rwr_restart_prob = config.get("rwr_restart_prob", rwr_restart_prob)
+        min_edge_weight = config.get("min_edge_weight", min_edge_weight)
+        n_permutations = config.get("n_permutations", n_permutations)
+        n_jobs = config.get("n_jobs", n_jobs)
+        cell_types = config.get("cell_types", cell_types)
+
+    os.makedirs(outdir, exist_ok=True)
+
+    # Load and validate inputs
+    logger.info("=== DRY RUN: Validating inputs ===")
+
+    if not os.path.isfile(gwas_path):
+        raise FileNotFoundError(f"GWAS file not found: {gwas_path}")
+    gwas = pd.read_csv(gwas_path, sep=None, engine="python")
+    gwas = validate_gwas(gwas)
+    logger.info("GWAS: %d genes loaded", len(gwas))
+
+    if not os.path.isfile(ppi_path):
+        raise FileNotFoundError(f"PPI file not found: {ppi_path}")
+    ppi = pd.read_csv(ppi_path, sep=None, engine="python")
+    ppi = validate_ppi(ppi)
+    logger.info("PPI: %d edges loaded", len(ppi))
+
+    if not os.path.isfile(adata_path):
+        raise FileNotFoundError(f"AnnData file not found: {adata_path}")
+    adata = sc.read_h5ad(adata_path)
+    logger.info("AnnData: %d cells x %d genes", adata.n_obs, adata.n_vars)
+
+    # Validate parameters
+    validate_pipeline_params(
+        pval_threshold=pval_threshold,
+        community_resolution=community_resolution,
+        rwr_restart_prob=rwr_restart_prob,
+        min_edge_weight=min_edge_weight,
+        n_permutations=n_permutations,
+        n_jobs=n_jobs,
+        cell_types=cell_types,
+        adata=adata,
+    )
+    logger.info("All parameter bounds validated")
+
+    # Generate QC report
+    qc_data = generate_qc_report(gwas, ppi, adata, outdir)
+
+    logger.info("=== DRY RUN COMPLETE: All inputs valid ===")
+    if qc_data.get("warnings"):
+        logger.warning("QC warnings found — review %s/qc_report.json", outdir)
+    else:
+        logger.info("No QC warnings — inputs look good")
+
+    return qc_data
+
+
 def run_pipeline(gwas_path, ppi_path, adata_path, outdir,
                  pval_threshold=None, cell_types=None,
                  community_method="louvain", community_resolution=1.0,
@@ -78,7 +146,7 @@ def run_pipeline(gwas_path, ppi_path, adata_path, outdir,
                  robustness=False, n_permutations=100,
                  cross_validation=False,
                  html_report=True):
-    """Run the full sc-integrated-network pipeline.
+    """Run the full scNetGWAS pipeline.
 
     Parameters
     ----------
@@ -147,6 +215,7 @@ def run_pipeline(gwas_path, ppi_path, adata_path, outdir,
     """
     # Apply config overrides
     if config:
+        config = validate_config_keys(config)
         pval_threshold = config.get("pval_threshold", pval_threshold)
         cell_types = config.get("cell_types", cell_types)
         community_method = config.get("community_method", community_method)
@@ -190,6 +259,18 @@ def run_pipeline(gwas_path, ppi_path, adata_path, outdir,
         raise FileNotFoundError(f"AnnData file not found: {adata_path}")
     adata = sc.read_h5ad(adata_path)
     logger.info("AnnData: %d cells x %d genes", adata.n_obs, adata.n_vars)
+
+    # ── Validate pipeline parameters ──────────────────────────────────
+    validate_pipeline_params(
+        pval_threshold=pval_threshold,
+        community_resolution=community_resolution,
+        rwr_restart_prob=rwr_restart_prob,
+        min_edge_weight=min_edge_weight,
+        n_permutations=n_permutations,
+        n_jobs=n_jobs,
+        cell_types=cell_types,
+        adata=adata,
+    )
 
     # ── Gene ID harmonization (#14) ───────────────────────────────────
     if gene_mapping_path:

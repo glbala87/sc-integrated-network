@@ -35,7 +35,7 @@ def _load_config(path):
 
 def main():
     p = argparse.ArgumentParser(
-        prog="sc-integrated-network",
+        prog="scnetgwas",
         description="Integrate GWAS, scRNA-seq, and PPI networks to identify "
                     "cell-type-specific disease modules.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -138,6 +138,10 @@ def main():
     perf.add_argument("--n-jobs", type=int, default=1,
                       help="Number of parallel workers for co-expression (default: 1)")
 
+    # ── Validation ──────────────────────────────────────────────────
+    p.add_argument("--dry-run", action="store_true",
+                   help="Validate inputs and generate QC report without running analysis")
+
     # ── Config file ───────────────────────────────────────────────────
     p.add_argument("--config", default=None,
                    help="Path to YAML or TOML config file")
@@ -170,6 +174,25 @@ def main():
     config = None
     if args.config:
         config = _load_config(args.config)
+
+    # Dry-run mode: validate only
+    if args.dry_run:
+        from .pipeline import dry_run
+        dry_run(
+            gwas_path=args.gwas,
+            ppi_path=args.ppi,
+            adata_path=args.adata,
+            outdir=args.outdir,
+            pval_threshold=args.pval_threshold,
+            cell_types=args.cell_types,
+            community_resolution=args.community_resolution,
+            rwr_restart_prob=args.rwr_restart_prob,
+            min_edge_weight=args.min_edge_weight,
+            n_permutations=args.n_permutations,
+            n_jobs=args.n_jobs,
+            config=config,
+        )
+        return
 
     run_pipeline(
         gwas_path=args.gwas,

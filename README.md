@@ -1,4 +1,4 @@
-# sc-integrated-network
+# scNetGWAS
 
 A Python toolkit for integrating **GWAS**, **single-cell RNA-seq**, and **STRING protein-protein interaction (PPI) networks** to identify **cell-type-specific disease modules**.
 
@@ -25,6 +25,8 @@ A Python toolkit for integrating **GWAS**, **single-cell RNA-seq**, and **STRING
 - [Output Files](#output-files)
 - [Testing](#testing)
 - [Project Structure](#project-structure)
+- [Scalability & Resource Requirements](#scalability--resource-requirements)
+- [Troubleshooting](#troubleshooting)
 - [Dependencies](#dependencies)
 - [License](#license)
 - [Author](#author)
@@ -33,7 +35,7 @@ A Python toolkit for integrating **GWAS**, **single-cell RNA-seq**, and **STRING
 
 ## Overview
 
-`sc-integrated-network` builds weighted gene networks by combining three complementary data sources:
+`scNetGWAS` builds weighted gene networks by combining three complementary data sources:
 
 1. **GWAS gene-level p-values** (e.g., from MAGMA) — identifies disease-associated genes
 2. **Single-cell RNA-seq data** (AnnData `.h5ad`) — provides cell-type resolution and co-expression structure
@@ -62,7 +64,7 @@ The pipeline constructs cell-type-specific networks where:
 ## Architecture
 
 ```
-sc_integrated_network/
+scnetgwas/
 ├── pipeline.py        # Main orchestration — runs the full pipeline
 ├── validation.py      # Input validation and QC reporting
 ├── coexpression.py    # Co-expression computation (standard, differential, parallel)
@@ -81,8 +83,8 @@ sc_integrated_network/
 ### Basic Install
 
 ```bash
-git clone https://github.com/glbala87/sc-integrated-network.git
-cd sc-integrated-network
+git clone https://github.com/glbala87/scNetGWAS.git
+cd scNetGWAS
 pip install -e .
 ```
 
@@ -98,12 +100,12 @@ pip install -e ".[all]"
 pip install -e ".[enrichment]"   # gseapy for pathway enrichment
 pip install -e ".[progress]"     # tqdm for progress bars
 pip install -e ".[config]"       # pyyaml for YAML config files
-pip install -e ".[dev]"          # pytest, build, twine
+pip install -e ".[dev]"          # pytest, pytest-cov, build, twine
 ```
 
 ### Requirements
 
-- Python >= 3.9
+- Python >= 3.9 (tested on 3.9, 3.10, 3.11, 3.12)
 - Core: numpy, pandas, networkx, scanpy, anndata, scipy, matplotlib
 
 ---
@@ -177,7 +179,7 @@ BRCA1,ENSG00000012048,672
 pip install -e .
 
 # Run with minimum required inputs
-sc-integrated-network \
+scnetgwas \
   --gwas data/gwas_results.csv \
   --ppi data/string_ppi.csv \
   --adata data/scrna.h5ad \
@@ -197,7 +199,7 @@ open results/report.html
 Builds one global network using all cells, detects communities, computes centrality, and generates outputs.
 
 ```bash
-sc-integrated-network \
+scnetgwas \
   --gwas data/gwas.csv \
   --ppi data/ppi.csv \
   --adata data/scrna.h5ad \
@@ -211,7 +213,7 @@ sc-integrated-network \
 Build separate networks for each cell type with cross-validation to assess stability.
 
 ```bash
-sc-integrated-network \
+scnetgwas \
   --gwas data/gwas.csv \
   --ppi data/ppi.csv \
   --adata data/scrna.h5ad \
@@ -226,7 +228,7 @@ sc-integrated-network \
 Run every available analysis.
 
 ```bash
-sc-integrated-network \
+scnetgwas \
   --gwas data/gwas.csv \
   --ppi data/ppi.csv \
   --adata data/scrna.h5ad \
@@ -256,7 +258,7 @@ sc-integrated-network \
 Combine multiple GWAS traits using Fisher's method for p-value combination.
 
 ```bash
-sc-integrated-network \
+scnetgwas \
   --gwas data/gwas_schizophrenia.csv \
   --multi-gwas data/gwas_bipolar.csv data/gwas_depression.csv \
   --ppi data/ppi.csv \
@@ -271,7 +273,7 @@ sc-integrated-network \
 Auto-detect and convert between Ensembl, HGNC symbols, and Entrez IDs.
 
 ```bash
-sc-integrated-network \
+scnetgwas \
   --gwas data/gwas_ensembl.csv \
   --ppi data/string_ensembl.csv \
   --adata data/scrna.h5ad \
@@ -286,7 +288,7 @@ sc-integrated-network \
 Store parameters in a YAML or TOML file for reproducibility.
 
 ```bash
-sc-integrated-network \
+scnetgwas \
   --gwas data/gwas.csv \
   --ppi data/ppi.csv \
   --adata data/scrna.h5ad \
@@ -358,17 +360,30 @@ Use individual modules programmatically for custom workflows.
 ```python
 import scanpy as sc
 import pandas as pd
-from sc_integrated_network import (
+from scnetgwas import (
     run_pipeline,
+    dry_run,
     build_network,
     compute_centrality,
     random_walk_restart,
     detect_communities,
     run_enrichment,
     generate_qc_report,
+    validate_pipeline_params,
     differential_coexpression,
     harmonize_gene_ids,
 )
+
+# ── Option 0: Validate inputs before running ─────────────────
+qc = dry_run(
+    gwas_path="data/gwas.csv",
+    ppi_path="data/ppi.csv",
+    adata_path="data/scrna.h5ad",
+    outdir="results/",
+    pval_threshold=0.05,
+    cell_types=["Excitatory", "Inhibitory"],
+)
+print(qc["warnings"])  # Check for issues before committing to full run
 
 # ── Option 1: Run the full pipeline ──────────────────────────
 stats = run_pipeline(
@@ -418,7 +433,7 @@ diff = differential_coexpression(
 ## CLI Reference
 
 ```
-sc-integrated-network [OPTIONS]
+scnetgwas [OPTIONS]
 ```
 
 ### Required Arguments
@@ -507,11 +522,17 @@ sc-integrated-network [OPTIONS]
 |------|---------|-------------|
 | `--n-jobs INT` | 1 | Parallel workers for co-expression computation |
 
+### Validation
+
+| Flag | Description |
+|------|-------------|
+| `--dry-run` | Validate inputs and parameters, generate QC report, skip analysis |
+
 ### General
 
 | Flag | Description |
 |------|-------------|
-| `--config PATH` | YAML or TOML config file |
+| `--config PATH` | YAML or TOML config file (keys validated against known parameters) |
 | `-v / --verbose` | Increase verbosity (-v INFO, -vv DEBUG) |
 | `-q / --quiet` | Suppress all output except errors |
 
@@ -593,14 +614,21 @@ Optional `tqdm` progress bars for long-running steps. Install with `pip install 
 
 Auto-detects gene ID types (Ensembl, HGNC symbols, Entrez) and harmonizes across datasets using a provided mapping table. Handles duplicates gracefully.
 
-### 15. Input QC Report
+### 15. Input QC Report & Validation
 
-Before analysis, generates `qc_report.json` with:
+Before analysis, validates all inputs and generates `qc_report.json` with:
+- **Parameter bounds validation**: p-value threshold (0–1), community resolution (> 0), RWR restart probability (0–1), edge weight (>= 0)
+- **Cell type existence check**: Verifies requested `--cell-types` exist in AnnData before starting
+- **GWAS validation**: p-value range (0–1), duplicate gene detection, missing value handling
+- **PPI validation**: STRING score range check (0–1000), duplicate edge warnings
+- **Config key validation**: Unknown keys in YAML/TOML configs are flagged and ignored
 - GWAS p-value distribution statistics
 - PPI edge counts and self-loop detection
 - scRNA cell counts per cell type
 - Gene overlap across all three datasets
 - Warnings for low overlap, missing annotations, or data issues
+
+Use `--dry-run` to run validation and QC only, without the full analysis.
 
 ### 16. Community Robustness Testing
 
@@ -652,21 +680,30 @@ pytest tests/test_pipeline.py -v
 # Run only the new feature tests
 pytest tests/test_new_features.py -v
 
-# Run with coverage
-pytest tests/ -v --cov=sc_integrated_network
+# Run with coverage report
+pytest tests/ -v --cov=scnetgwas --cov-report=term-missing
 ```
+
+### CI Pipeline
+
+GitHub Actions runs automatically on push/PR with:
+- **Linting**: flake8 for syntax errors and style checks
+- **Multi-version testing**: Python 3.9, 3.10, 3.11, 3.12
+- **Coverage reporting**: pytest-cov with term-missing output
+- **Optional dependency testing**: Separate job with all optional deps installed
+- **Pip caching**: Faster CI runs with dependency caching
 
 ---
 
 ## Project Structure
 
 ```
-sc-integrated-network/
+scNetGWAS/
 ├── .github/
 │   └── workflows/
-│       └── ci.yml                 # GitHub Actions CI pipeline
+│       └── ci.yml                 # GitHub Actions CI (lint, test matrix, coverage)
 ├── src/
-│   └── sc_integrated_network/
+│   └── scnetgwas/
 │       ├── __init__.py            # Public API exports
 │       ├── cli.py                 # Command-line interface
 │       ├── pipeline.py            # Main pipeline orchestration
@@ -691,19 +728,77 @@ sc-integrated-network/
 
 ---
 
+## Scalability & Resource Requirements
+
+### Memory Guidelines
+
+| Dataset Size | Genes | Cells | Approx. RAM | Notes |
+|-------------|-------|-------|-------------|-------|
+| Small | < 5,000 | < 10,000 | 2–4 GB | Runs on laptop |
+| Medium | 5,000–15,000 | 10,000–100,000 | 8–16 GB | Use `--n-jobs 4` for co-expression |
+| Large | 15,000–25,000 | 100,000–500,000 | 32–64 GB | Consider `--no-coexpression` or cell-type subsets |
+| Very large | > 25,000 | > 500,000 | 64+ GB | Subsample cells, use sparse AnnData, limit cell types |
+
+### Performance Tips
+
+- **Co-expression is the bottleneck**: O(n² genes) pairwise correlations. Use `--n-jobs` for parallelism or `--no-coexpression` if not needed.
+- **Sparse matrices**: The tool handles sparse `.X` in AnnData efficiently with chunked conversion for matrices > 10⁸ elements.
+- **PPI pre-filtering**: Only PPI-connected genes are included in co-expression, reducing computation significantly.
+- **Cell-type subsetting**: Processing one cell type at a time uses far less memory than all cells together.
+- **Permutation testing**: `--robustness` with `--n-permutations 1000` multiplies community detection runtime proportionally — start with 100.
+
+### Dry-Run Validation
+
+Use `--dry-run` to validate all inputs and parameters without running the full analysis:
+
+```bash
+scnetgwas --gwas gwas.csv --ppi ppi.csv --adata data.h5ad --outdir out/ --dry-run
+```
+
+This loads files, checks formats, validates parameter bounds, verifies cell types, and writes a QC report — useful before committing to a long run.
+
+---
+
+## Troubleshooting
+
+### Common Errors
+
+| Error | Cause | Fix |
+|-------|-------|-----|
+| `GWAS file missing required columns: {'gene'}` | CSV column names don't match expected `gene` and `pval` | Rename columns or check delimiter (CSV vs TSV auto-detected) |
+| `GWAS p-values must be between 0 and 1` | P-values contain -log10 transformed values or z-scores | Convert back to raw p-values before input |
+| `No cells found for cell_type='...'` | Requested cell type doesn't exist in `adata.obs["cell_type"]` | Use `--dry-run` to list available cell types, check spelling |
+| `Cell types not found in AnnData` | `--cell-types` includes names not in the data | Run `--dry-run` to see available types |
+| `No overlapping genes — returning empty network` | Gene IDs don't match across GWAS/PPI/scRNA-seq | Use `--gene-mapping` with a mapping table to harmonize IDs |
+| `CRITICAL: No genes overlap across all three datasets` | Gene naming conventions differ (e.g., Ensembl vs Symbol) | Check QC report, use `--gene-mapping` and `--target-id-type` |
+| `PyYAML is required to use YAML config files` | Optional dependency not installed | `pip install scnetgwas[config]` |
+| `gseapy is required for enrichment` | Optional dependency not installed | `pip install scnetgwas[enrichment]` |
+| `Unknown config keys (will be ignored): [...]` | Typo or unsupported key in config YAML/TOML | Check key spelling against CLI reference |
+| `Eigenvector centrality did not converge` | Disconnected graph or numerical instability | Non-fatal — zeros used as fallback; consider filtering edges |
+
+### Debugging Tips
+
+1. **Start with `--dry-run`**: Validates inputs cheaply before long runs
+2. **Check `qc_report.json`**: Gene overlap stats reveal ID mismatches early
+3. **Use `-vv` for DEBUG logging**: Shows detailed step-by-step progress
+4. **Small test first**: Run on one cell type with `--no-coexpression` to verify the pipeline works, then scale up
+5. **Memory issues**: If you hit OOM, use `--cell-types` to process one type at a time, or increase `--min-edge-weight` to produce a sparser network
+
+---
+
 ## Dependencies
 
 ### Core (installed automatically)
 
 | Package | Version | Purpose |
 |---------|---------|---------|
-| numpy | >= 1.23 | Numerical computing |
-| pandas | >= 2.0 | Data manipulation |
-| networkx | >= 3.0 | Graph/network analysis |
-| scanpy | >= 1.9.0 | Single-cell RNA-seq processing |
-| anndata | >= 0.9.0 | Single-cell data structure |
-| scipy | >= 1.10 | Scientific computing, statistics |
-| matplotlib | >= 3.5 | Network visualization |
+| numpy | >= 1.23, < 3.0 | Numerical computing |
+| pandas | >= 2.0, < 3.0 | Data manipulation |
+| networkx | >= 3.0, < 4.0 | Graph/network analysis |
+| scanpy | >= 1.9.0, < 2.0 | Single-cell RNA-seq processing |
+| anndata | >= 0.9.0, < 1.0 | Single-cell data structure |
+| scipy | >= 1.10, < 2.0 | Scientific computing, statistics |
+| matplotlib | >= 3.5, < 4.0 | Network visualization |
 
 ### Optional
 

@@ -1,3 +1,3 @@
 def test_import():
-    import sc_integrated_network
-    assert hasattr(sc_integrated_network, "run_pipeline")
+    import scnetgwas
+    assert hasattr(scnetgwas, "run_pipeline")
